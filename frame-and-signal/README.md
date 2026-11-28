@@ -26,25 +26,36 @@ Finished clips and captions go to `Videos\Frame and Signal`.
 
 ## Connect your YouTube channels
 
-Google only lets an app read your private numbers through a sign-in you set up yourself. It is
-free and takes about five minutes. The Channels page walks you through it with a button for every
-step; this is the same list:
+Google only lets an app read your private numbers through a sign-in you set up yourself, in your
+own free Google Cloud project. There's no way to make that key except on Google's website, so
+there are two ways to get it done.
+
+**Let your assistant do it.** If Claude or ChatGPT is connected through Studio Launcher and has a
+browser, send it: *Set up my YouTube channels in Frame & Signal.* It reads the steps from the
+`youtube_setup` tool and does the clicking. You sign in to Google yourself (it never types your
+password), click **Save** if a save box pops up, and say yes to the permissions at the end.
+
+**Or do it yourself** (about five minutes). The Channels page has a button for every step:
 
 1. Create a project at <https://console.cloud.google.com/projectcreate>. Name it "Frame and Signal".
-2. Click **Enable** on both
-   <https://console.cloud.google.com/apis/library/youtube.googleapis.com> and
-   <https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com>.
-3. Open <https://console.cloud.google.com/auth/branding> and click **Get started**. App name
-   "Frame and Signal", audience **External**, your own email in both boxes. Then open
-   <https://console.cloud.google.com/auth/audience> and click **Publish app**. If you leave it in
-   Testing, Google signs you out every 7 days.
-4. Open <https://console.cloud.google.com/auth/clients>, **Create client**, type **Desktop app**,
-   **Create**, then **Download JSON**. Keep that file to yourself.
-5. In Frame & Signal: **Channels → Choose the file and sign in**. Google warns that it has not
-   verified the app; that is expected, because the app is your own. Click **Advanced**, then
+2. Turn on both YouTube APIs at
+   <https://console.cloud.google.com/flows/enableapi?apiid=youtube.googleapis.com,youtubeanalytics.googleapis.com>
+   (**Next**, then **Enable**).
+3. Open <https://console.cloud.google.com/auth/overview> and click **Get started**. App name
+   "Frame and Signal", audience **External**, your own email in both boxes.
+4. On <https://console.cloud.google.com/auth/branding> add a home page and a privacy link (this
+   repo and its [PRIVACY.md](../PRIVACY.md) are fine) plus the domain `github.com`, and save. Then on
+   <https://console.cloud.google.com/auth/audience> click **Publish app**. Google won't publish
+   without those links, and if you leave the app in Testing it signs you out every 7 days.
+5. On <https://console.cloud.google.com/auth/clients/create> pick **Desktop app**, **Create**, then
+   **Download JSON** into your Downloads folder. You don't have to do anything with the file:
+   Frame & Signal finds it within a few seconds, stores it encrypted and deletes the plain copy.
+6. Click **Sign in with Google** on the Channels page. Google warns that it has not verified the
+   app; that's expected, because the app is your own. Click **Advanced**, then
    **Go to Frame and Signal**, and tick every box (the revenue box is what shows income).
 
-Steps 4 and 5 have to happen on the PC that runs the app: Google sends the answer back to that PC only.
+The sign-in has to finish on the PC that runs the app: Google sends the answer back to that PC only.
+For a second channel on another Google account, click **Add channel** and pick that account.
 
 Revenue is only available for channels in the YouTube Partner Program, and only to the channel's
 owner. Nobody can see another channel's revenue; YouTube does not share it.

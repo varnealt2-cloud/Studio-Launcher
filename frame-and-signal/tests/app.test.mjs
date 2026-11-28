@@ -627,7 +627,7 @@ test("started with --background the real app prints no secret, answers /health a
 
 test("the connect guide links every Google step and the page tells a closed app from a live one", async () => {
   const ui = await readFile(join(appDir, "public", "ui.js"), "utf8");
-  for (const part of ["projectcreate", "apis/library/youtube.googleapis.com", "apis/library/youtubeanalytics.googleapis.com", "auth/branding", "auth/audience", "auth/clients", "Publish app", "Desktop app"]) {
+  for (const part of ["projectcreate", "flows/enableapi?apiid=youtube.googleapis.com,youtubeanalytics.googleapis.com", "Set up my YouTube channels in Frame & Signal.", "auth/branding", "auth/audience", "auth/clients", "Publish app", "Desktop app"]) {
     assert.ok(ui.includes(part), part);
   }
   assert.ok(ui.includes('document.title = "Frame & Signal (closed)"'));

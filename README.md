@@ -92,8 +92,8 @@ describes is 18 or older, and it strips words that say otherwise.
 ### Frame & Signal
 
 Too much to fit here; see [frame-and-signal/README.md](frame-and-signal/README.md). Research and
-the video lab work straight away. Your own analytics and revenue need a one-time Google sign-in,
-which the app walks you through.
+the video lab work straight away. Your own analytics and revenue need a one-time Google sign-in.
+Your assistant can set that up for you in its browser, or the app walks you through it.
 
 ## Claude and ChatGPT
 
@@ -104,6 +104,7 @@ If you said yes in Setup, restart the assistant and it has a `studio` server wit
 | `studio_status`, `studio_start`, `studio_stop` | See what's running; start or stop a tool (the launcher window has to be open for start and stop) |
 | `comfy_*` | Status, installed models, node info, recent runs, run a workflow, look at the result, cancel |
 | `prompt_studio_*` | Read your recent prompts, saved characters and spend. Read-only, and never your keys |
+| `youtube_setup`, `youtube_connect` | Set up the Google sign-in for your channels and connect them (the assistant needs a browser for the Google Cloud part) |
 | everything else | Frame & Signal: channels, revenue, public YouTube research, Google Trends, the video lab |
 
 All tools are always listed. If the program behind one isn't running, it says so instead of

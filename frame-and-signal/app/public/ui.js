@@ -466,24 +466,44 @@ function addChannelButton(type = "primary") {
   return ui.workspace.clientSaved ? ep("add-channel", "Add channel", type, "plus") : ep("route", "Connect a channel", type, "link", 'data-value="connect"');
 }
 
-// One guided path from "nothing set up" to "channel connected". Every step opens the exact Google page.
+// The way in: an assistant with a browser does the Google Cloud part, or the person follows the steps.
+// Either way the downloaded key is picked up from Downloads by the app, so there is no file to choose.
+const AI_ASK = "Set up my YouTube channels in Frame & Signal.";
 function connectGuide() {
   const g = "https://console.cloud.google.com/";
   const step = (title, copy, links = "") => "<li><div><strong>" + title + "</strong><p>" + copy + "</p>" + (links ? '<div class="button-row tight">' + links + "</div>" : "") + "</div></li>";
   const go = (path, label) => outside(g + path, label + " ↗", "button secondary small");
-  return '<ol class="guide-steps">' +
-    step("Create a free Google Cloud project", "Sign in with the Google account that owns your channel. Name the project <em>Frame and Signal</em> and click <em>Create</em>. On the next pages, check that this name shows in the project box at the top.",
+  return '<div class="ai-setup"><h3>Let your AI do it</h3>' +
+    "<p>In Claude or ChatGPT (connected through Studio Launcher), send this message. It opens Google Cloud in its own browser and does every step. You only sign in to Google, click <em>Save</em> if a save box appears, and approve at the end.</p>" +
+    '<div class="copy-line"><code>' + esc(AI_ASK) + "</code>" + ep("copy-ai-ask", "Copy", "primary small", "copy") + "</div>" +
+    '<p class="muted state-copy" id="key-wait">Waiting for the Google key in your Downloads folder. This page updates by itself.</p></div>' +
+    '<details class="manual-setup"><summary>Do it yourself instead (about 5 minutes)</summary><ol class="guide-steps">' +
+    step("Create a free Google Cloud project", "Sign in with the Google account that owns your channel. Name the project <em>Frame and Signal</em> and click <em>Create</em>.",
       go("projectcreate", "Create the project")) +
-    step("Turn on the two YouTube APIs", "Click <em>Enable</em> on each page.",
-      go("apis/library/youtube.googleapis.com", "YouTube Data API") + go("apis/library/youtubeanalytics.googleapis.com", "YouTube Analytics API")) +
-    step("Set up the sign-in screen", "Click <em>Get started</em>. App name: <em>Frame and Signal</em>. Audience: <em>External</em>. Use your own email in both email boxes. Then open <em>Audience</em> and click <em>Publish app</em>, so Google keeps you signed in. Left in Testing, Google signs you out every 7 days.",
-      go("auth/branding", "Sign-in screen") + go("auth/audience", "Audience")) +
-    step("Create the sign-in file", "Click <em>Create client</em>. Application type: <em>Desktop app</em>. Click <em>Create</em>, then <em>Download JSON</em>. Keep this file private.",
-      go("auth/clients", "Clients")) +
-    step("Sign in here", "Choose the file you just downloaded. Google says it has not verified the app, which is expected because the app is your own: click <em>Advanced</em>, then <em>Go to Frame and Signal</em>. Tick every box, including revenue. For a second channel, click <em>Add channel</em> afterwards and pick it on Google’s account screen.",
-      ep("file-oauth", "Choose the file and sign in", "primary", "link")) +
-    "</ol>";
+    step("Turn on the two YouTube APIs", "Click <em>Next</em>, then <em>Enable</em>.",
+      outside(g + "flows/enableapi?apiid=youtube.googleapis.com,youtubeanalytics.googleapis.com", "Turn on both APIs ↗", "button secondary small")) +
+    step("Set up the sign-in screen", "Click <em>Get started</em>. App name: <em>Frame and Signal</em>. Audience: <em>External</em>. Use your own email in both email boxes. Then on <em>Branding</em> add a home page and privacy link (any page of yours, for example this project's GitHub page) and its domain, and on <em>Audience</em> click <em>Publish app</em>. Left in Testing, Google signs you out every 7 days.",
+      go("auth/overview", "Sign-in screen") + go("auth/branding", "Branding") + go("auth/audience", "Audience")) +
+    step("Create the key", "Click <em>Create client</em>. Application type: <em>Desktop app</em>. Click <em>Create</em>, then <em>Download JSON</em> into your Downloads folder. Frame & Signal finds it by itself and removes the plain copy once it is stored safely.",
+      go("auth/clients/create", "Create the key")) +
+    step("Sign in", "When the key is found, a <em>Sign in with Google</em> button appears here. Google says it has not verified the app, which is expected because the app is your own: click <em>Advanced</em>, then <em>Go to Frame and Signal</em>, and tick every box, including revenue.",
+      ep("file-oauth", "Or choose the key file yourself", "secondary small", "link")) +
+    "</ol></details>";
 }
+
+// While the setup card is on screen, notice the key (and channels connected by an assistant) without a reload.
+setInterval(async () => {
+  if (!ui.workspace || !document.querySelector(".ai-setup, .await-channel")) return;
+  try {
+    const status = await request("/api/youtube/status", {});
+    const before = ui.workspace.clientSaved, count = liveChannels().length;
+    if (status.keySaved !== before || status.channels.length !== count) {
+      await loadWorkspace();
+      render();
+      toast(status.channels.length > count ? "Connected " + status.channels.map((c) => c.title).join(", ") + "." : "Google key found. Sign in with Google to connect your channel.");
+    }
+  } catch {}
+}, 3000);
 
 function channelsPage() {
   const live = liveChannels();
@@ -492,7 +512,7 @@ function channelsPage() {
   if (!live.length) {
     return head + '<section class="card section-card onboarding"><div class="section-title"><div><h2>Connect your first channel</h2>' +
       "<p>A one-time setup of about five minutes. Google requires it so that only you can read your channel’s private numbers.</p></div></div>" +
-      (ui.workspace.clientSaved ? '<div class="button-row">' + ep("add-channel", "Sign in with Google", "primary", "plus") + "</div>" : connectGuide()) + "</section>";
+      (ui.workspace.clientSaved ? '<div class="button-row await-channel">' + ep("add-channel", "Sign in with Google", "primary", "plus") + "</div>" : connectGuide()) + "</section>";
   }
   const cards = live.map((c) => '<article class="card channel-card' + (c.id === ui.channel.id ? " active" : "") + '">' +
     '<div class="channel-head">' + avatar(c, "channel-avatar") + '<div><h2>' + esc(c.title) + '</h2><p>' + esc(c.handle || c.id) + "</p></div></div>" +
@@ -1497,6 +1517,7 @@ const actions = {
     else render();
     toast("Channel disconnected.");
   }),
+  "copy-ai-ask": () => work(async () => { await clipboard(AI_ASK); toast("Copied. Paste it into Claude or ChatGPT."); }),
   "copy-command": () => work(() => clipboard(ui.workspace.assistants.command)),
   "copy-args": () => work(() => clipboard(ui.workspace.assistants.args.join("\n"))),
   "assistant-refresh": () => work(async () => { await loadWorkspace(); render(); }),

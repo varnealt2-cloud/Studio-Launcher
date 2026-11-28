@@ -284,6 +284,38 @@ export async function createApp({ root = dataDirectory(), transport = fetch, lau
   const bridgeEntry = join(bridgeDir, "mcp-bridge.mjs");
   let port, origin, cookie;
 
+  // The Google key (a Desktop OAuth client JSON) is picked up from Downloads, so nobody has to find and choose the file.
+  // It is stored encrypted with the rest of the credentials and the plain copy in Downloads is removed.
+  const downloads = join(process.env.USERPROFILE || homedir(), "Downloads");
+  let keyNotice = "";
+  async function importDownloadedKey() {
+    if (storage.credentials.client?.client_id) return false;
+    const { readdir } = await import("node:fs/promises");
+    const names = (await readdir(downloads).catch(() => [])).filter((name) => /^client_secret_[\w.-]+\.apps\.googleusercontent\.com( \(\d+\))?\.json$/i.test(name));
+    const found = [];
+    for (const name of names) {
+      const file = join(downloads, name);
+      const info = await stat(file).catch(() => null);
+      if (info?.isFile() && info.size < 100 * 1024) found.push({ file, time: info.mtimeMs });
+    }
+    for (const { file } of found.sort((a, b) => b.time - a.time)) {
+      let client;
+      try { client = YouTube.readClient(JSON.parse((await readFile(file, "utf8")).replace(/^﻿/, ""))); } catch { continue; }
+      await storage.changeCredentials((next) => { next.client = client; });
+      await rm(file, { force: true }).catch(() => {});
+      keyNotice = "Google key found in Downloads and saved. Sign in with Google to connect your channel.";
+      return true;
+    }
+    return false;
+  }
+  const setupStatus = () => ({
+    keySaved: Boolean(storage.credentials.client?.client_id),
+    channels: storage.state.channels.filter((c) => !c.draft).map((c) => ({ id: c.id, title: c.title, revenueAccess: c.revenueAccess !== false })),
+    notice: keyNotice,
+  });
+  const keyWatch = setInterval(() => { importDownloadedKey().catch(() => {}); }, 3000);
+  keyWatch.unref();
+
   const server = http.createServer(async (req, res) => {
     try {
       await handle(req, res);
@@ -506,6 +538,20 @@ export async function createApp({ root = dataDirectory(), transport = fetch, lau
       setTimeout(shutdown, 90).unref();
       return;
     }
+    // Studio Launcher's assistant connector (and any local launcher) can check the Google setup and start a sign-in.
+    // It never sees the Google key itself: that is picked up from the Downloads folder by the app.
+    if (route === "/session/youtube" && req.method === "POST") {
+      if (!matching(secret, req.headers["x-frame-signal-session"]) || req.headers.origin) throw new AppError("The app is running locally.", 403);
+      const input = await body(req);
+      await importDownloadedKey().catch(() => {});
+      if (input.action === "connect") {
+        if (!storage.credentials.client?.client_id) throw new AppError("No Google key yet. Create the Desktop client in Google Cloud and download its JSON into the Downloads folder; Frame & Signal picks it up by itself.");
+        const pending = youtube.beginOAuth(null, origin);
+        pendingOAuth.set(pending.state, pending);
+        return json(res, { url: pending.url, note: "Open this link in a browser on this PC. After Google's screen, the browser returns to Frame & Signal and the channel is saved." });
+      }
+      return json(res, setupStatus());
+    }
     if (route === "/" && req.method === "GET" && url.searchParams.has("state") &&
       (url.searchParams.has("code") || url.searchParams.has("error"))) {
       const state = url.searchParams.get("state");
@@ -522,6 +568,17 @@ export async function createApp({ root = dataDirectory(), transport = fetch, lau
         view = "channels";
       } catch (error) {
         notice = error instanceof AppError ? error.message : "Frame & Signal could not finish Google sign-in.";
+      }
+      // A browser that was not opened by the launcher (an assistant's browser, for example) gets a plain answer page:
+      // the app itself stays locked to the launcher's window, and that window updates by itself.
+      const signedIn = (req.headers.cookie || "").split(";").map((s) => s.trim()).some((s) => s.startsWith(cookie + "=") && matching(browserToken, s.slice(cookie.length + 1)));
+      if (!signedIn) {
+        const safe = notice.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'" });
+        res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Frame &amp; Signal</title>' +
+          '<body style="font:16px system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:0 16px;color:#1f1e1d;background:#faf9f5">' +
+          "<h1 style=\"font-size:22px\">Frame &amp; Signal</h1><p>" + safe + "</p><p>You can close this window. Frame &amp; Signal shows the channel by itself.</p></body>");
+        return;
       }
       return redirect(res, "/?view=" + view + "&notice=" + encodeURIComponent(notice), { "Set-Cookie": cookie + "=" + browserToken + "; Path=/; HttpOnly; SameSite=Strict" });
     }
@@ -579,6 +636,10 @@ export async function createApp({ root = dataDirectory(), transport = fetch, lau
     if (route.startsWith("/api/lab/") || ["/api/public/video", "/api/public/list", "/api/public/channel-comments", "/api/feed", "/api/news", "/api/pulse"].includes(route)) {
       const result = await lab.api(route, data);
       if (result !== undefined) return json(res, result);
+    }
+    if (route === "/api/youtube/status") {
+      await importDownloadedKey().catch(() => {});
+      return json(res, setupStatus());
     }
     if (route === "/api/youtube/key") {
       const value = clean(data.key, 100);

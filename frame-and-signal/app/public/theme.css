@@ -823,3 +823,14 @@ dialog { border-radius: 16px; border: 1px solid var(--line); }
 .tool-use .icon { flex: none; }
 .inline-form button[name="what"] { align-self: flex-end; }
 @media (max-width: 640px) { .moment { flex-direction: column; } }
+
+/* Google setup: the assistant path first, the manual steps folded underneath */
+.ai-setup { border: 1px solid var(--line); border-radius: var(--corners); padding: 16px 18px; background: var(--accent-light); margin: 4px 0 14px; }
+.ai-setup h3 { margin: 0 0 6px; font-size: 15px; }
+.ai-setup p { margin: 0 0 10px; color: var(--ink); }
+.ai-setup .state-copy { margin: 10px 0 0; color: var(--muted); }
+.copy-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.copy-line code { flex: 1 1 260px; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.manual-setup { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.manual-setup > summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 6px 0 12px; }
+.manual-setup[open] > summary { color: var(--ink); }
