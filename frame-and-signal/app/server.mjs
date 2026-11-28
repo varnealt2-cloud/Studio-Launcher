@@ -569,17 +569,6 @@ export async function createApp({ root = dataDirectory(), transport = fetch, lau
       } catch (error) {
         notice = error instanceof AppError ? error.message : "Frame & Signal could not finish Google sign-in.";
       }
-      // A browser that was not opened by the launcher (an assistant's browser, for example) gets a plain answer page:
-      // the app itself stays locked to the launcher's window, and that window updates by itself.
-      const signedIn = (req.headers.cookie || "").split(";").map((s) => s.trim()).some((s) => s.startsWith(cookie + "=") && matching(browserToken, s.slice(cookie.length + 1)));
-      if (!signedIn) {
-        const safe = notice.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'" });
-        res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Frame &amp; Signal</title>' +
-          '<body style="font:16px system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:0 16px;color:#1f1e1d;background:#faf9f5">' +
-          "<h1 style=\"font-size:22px\">Frame &amp; Signal</h1><p>" + safe + "</p><p>You can close this window. Frame &amp; Signal shows the channel by itself.</p></body>");
-        return;
-      }
       return redirect(res, "/?view=" + view + "&notice=" + encodeURIComponent(notice), { "Set-Cookie": cookie + "=" + browserToken + "; Path=/; HttpOnly; SameSite=Strict" });
     }
     if (route === "/bridge" && req.method === "POST") return bridge(req, res);
@@ -588,7 +577,8 @@ export async function createApp({ root = dataDirectory(), transport = fetch, lau
     if (!matching(browserToken, authCookie)) {
       if (route === "/" && isGet) {
         res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
-        res.end("Open Frame & Signal using its launcher.");
+        // Also what a browser the launcher did not open sees after Google sign-in (an assistant's browser, for example).
+        res.end(url.searchParams.has("notice") ? "Frame & Signal: if you just signed in with Google, you're done. Close this window; Frame & Signal shows the channel by itself." : "Open Frame & Signal using its launcher.");
         return;
       }
       throw new AppError("Open Frame & Signal using its launcher.", 403);
