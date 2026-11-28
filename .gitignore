@@ -1,0 +1,14 @@
+# made by Setup on each PC
+/runtime/
+/comfyui/
+
+# build output
+/launcher/target/
+
+# strays
+node_modules/
+*.log
+*.part
+Thumbs.db
+desktop.ini
+.DS_Store
